@@ -32,6 +32,8 @@ python3.12 -m venv .venv
 
 Giữ terminal chạy Flask và truy cập [http://127.0.0.1:5000/](http://127.0.0.1:5000/) trên trình duyệt. Chọn **Điền mẫu** rồi **Chạy dự đoán** để kiểm tra. Chọn **In / lưu PDF** nếu cần lưu kết quả.
 
+Nút **VI / EN** ở góc trên bên phải đổi giao diện giữa tiếng Việt và tiếng Anh, kể cả kết quả đang hiển thị, radar và bản in. Trình duyệt ghi nhớ lựa chọn cho lần mở sau. Mặc định là tiếng Việt.
+
 Nhấn `Ctrl+C` trong terminal chạy Flask để dừng app.
 
 ## Cách đọc kết quả
@@ -55,5 +57,14 @@ curl -s http://127.0.0.1:5000/api/predict \
 ```
 
 Thêm `"model": "svm_rbf"` ở cấp ngoài `measurements` để chọn checkpoint khác.
+
+Thông báo lỗi trả về theo header `Accept-Language`: `en` (hoặc `en-US`, …) cho tiếng Anh, còn lại là tiếng Việt. Frontend gửi header này theo ngôn ngữ đang chọn.
+
+```bash
+curl -s http://127.0.0.1:5000/api/predict \
+  -H 'Content-Type: application/json' -H 'Accept-Language: en' \
+  -d '{"measurements":{"Glucose":-1}}'
+# {"error": "Glucose must be a non-negative number within the range the model can process."}
+```
 
 Frontend nằm ở `frontend/` và được Flask phục vụ cùng API trong `backend/server.py`.

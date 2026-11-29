@@ -36,6 +36,11 @@ p, h1, h2 { margin: 0; }
 .top-nav { display: flex; gap: 28px; }
 .top-nav a { text-decoration: none; }
 .top-nav a:hover { color: var(--teal-dark); text-decoration: underline; text-underline-offset: 4px; }
+.topbar-actions { display: flex; align-items: center; gap: 24px; }
+.language-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #f5f8f8; }
+.language-switch button { min-width: 36px; min-height: 30px; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.language-switch button:hover { color: var(--teal-dark); background: #e1f1ee; }
+.language-switch button[aria-pressed="true"] { color: #fff; background: var(--teal); }
 
 main.frame { padding-block: 28px 52px; }
 .intro { position: relative; isolation: isolate; overflow: hidden; padding: 32px 42px 34px; border-radius: 22px; background: linear-gradient(110deg, #17373e 12%, #12564f 100%); color: #fff; }
@@ -136,8 +141,10 @@ td.percentile-outside { color: var(--outside); font-weight: 750; }
   .brand { gap: 7px; }
   .brand-mark { inline-size: 28px; block-size: 28px; border-radius: 8px; }
   .brand-detail { font-size: .76rem; }
+  .topbar-actions { gap: 12px; }
   .top-nav { gap: 12px; }
   .top-nav a { font-size: .76rem; }
+  .language-switch button { min-width: 32px; min-height: 28px; padding-inline: 6px; }
   .intro { padding: 22px 17px 24px; border-radius: 15px; }
   .intro-rings { inset-inline-end: -175px; }
   .intro-copy > p:last-child { font-size: .87rem; }

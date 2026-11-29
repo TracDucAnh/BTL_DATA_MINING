@@ -8,18 +8,18 @@ const formError = document.querySelector("#form-error");
 const reportButton = document.querySelector("#print-report");
 const announcements = document.querySelector("#announcements");
 const radar = document.querySelector("#radar");
+const languageButtons = document.querySelectorAll("[data-language]");
 
 const features = [
-  { key: "Glucose", name: "Đường huyết", unit: "mg/dL", zeroMissing: true },
-  { key: "BloodPressure", name: "Huyết áp tâm trương", axis: "Huyết áp", unit: "mmHg", zeroMissing: true },
-  { key: "BMI", name: "BMI", unit: "kg/m²", zeroMissing: true },
-  { key: "Age", name: "Tuổi", unit: "năm" },
-  { key: "Insulin", name: "Insulin", unit: "µU/mL", zeroMissing: true },
-  { key: "SkinThickness", name: "Nếp gấp da", unit: "mm", zeroMissing: true },
-  { key: "Pregnancies", name: "Số lần mang thai", axis: "Lần mang thai", unit: "lần" },
-  { key: "DiabetesPedigreeFunction", name: "Điểm tiền sử gia đình", axis: "Tiền sử GĐ" },
+  { key: "Glucose", unit: "mg/dL", zeroMissing: true },
+  { key: "BloodPressure", unit: "mmHg", zeroMissing: true },
+  { key: "BMI", unit: "kg/m²", zeroMissing: true },
+  { key: "Age" },
+  { key: "Insulin", unit: "µU/mL", zeroMissing: true },
+  { key: "SkinThickness", unit: "mm", zeroMissing: true },
+  { key: "Pregnancies" },
+  { key: "DiabetesPedigreeFunction" },
 ];
-const byKey = new Map(features.map((feature) => [feature.key, feature]));
 const sample = {
   Pregnancies: 6,
   Glucose: 148,
@@ -29,30 +29,236 @@ const sample = {
   DiabetesPedigreeFunction: 0.627,
   Age: 50,
 };
-const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
-const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
-const rank = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
+// Each feature has a form label, a short name for the table, an optional radar axis
+// name and, where it differs by language, a unit.
+const strings = {
+  vi: {
+    locale: "vi-VN",
+    title: "Sàng lọc nguy cơ tiểu đường | Pima",
+    skipLink: "Đến form nhập chỉ số",
+    brandLabel: "Pima, trang chủ",
+    navLabel: "Điều hướng",
+    navInputs: "Nhập chỉ số",
+    navResult: "Kết quả",
+    languageLabel: "Ngôn ngữ",
+    eyebrow: "Mô hình Pima Indians Diabetes",
+    pageTitle: "Sàng lọc nguy cơ tiểu đường",
+    intro: "Nhập các chỉ số đo để xem điểm dự đoán và đối chiếu với phân bố trong tập huấn luyện.",
+    inputHeading: "Chỉ số đầu vào",
+    loadSample: "Điền mẫu",
+    modelLabel: "Mô hình dự đoán",
+    loadingModels: "Đang tải mô hình…",
+    modelsFailed: "Không tải được mô hình",
+    placeholder: "Chưa nhập",
+    helpNote: "Dùng đường huyết tương sau 2 giờ nghiệm pháp OGTT.",
+    submit: "Chạy dự đoán",
+    submitBusy: "Đang dự đoán…",
+    reset: "Xóa dữ liệu",
+    resultHeading: "Kết quả sàng lọc",
+    resultHint: "Điểm và ngưỡng quyết định từ checkpoint.",
+    print: "In / lưu PDF",
+    emptyTitle: "Chưa có dự đoán",
+    emptyText: "Nhập chỉ số và chạy mô hình để xem kết quả.",
+    scoreLabel: "Điểm xác suất của mô hình",
+    badgeHigh: "Đạt ngưỡng mô hình",
+    badgeLow: "Dưới ngưỡng mô hình",
+    scaleLabel: "Điểm {score}, ngưỡng {threshold}",
+    thresholdLabel: "Ngưỡng {threshold}",
+    imputed: "Đã điền {count} chỉ số thiếu ({fields}) bằng KNNImputer (k=5), dựa trên các mẫu gần nhất trong tập huấn luyện.",
+    complete: "Cả 8 chỉ số đều có số liệu đầu vào.",
+    referenceHeading: "Đối chiếu với tập huấn luyện",
+    referenceSubtitle: "Radar thể hiện phân vị của các chỉ số đã nhập",
+    referenceEmpty: "Biểu đồ xuất hiện sau khi chạy dự đoán.",
+    radarLabel: "Biểu đồ radar phân vị, số liệu chi tiết ở bảng bên dưới",
+    radarFallback: "Phân vị của mỗi chỉ số được ghi trong bảng bên dưới.",
+    legendLabel: "Chú giải",
+    legendWithin: "Trong khoảng P5–P95",
+    legendOutside: "Ngoài khoảng P5–P95",
+    tableLabel: "Bảng đối chiếu phân vị",
+    columnFeature: "Chỉ số",
+    columnValue: "Giá trị",
+    columnPercentile: "Phân vị",
+    below: "Dưới",
+    above: "Trên",
+    referenceNote: "P5–P95 là khoảng phân vị từ dữ liệu huấn luyện. Radar sẽ để trống các chỉ số không được nhập.",
+    running: "Đang chạy dự đoán.",
+    announced: "Đã có kết quả. Điểm mô hình {score}. {badge}.",
+    apiFailed: "Không kết nối được với API. Kiểm tra backend và tải lại trang.",
+    serverFailed: "Máy chủ chưa xử lý được yêu cầu. Hãy thử lại.",
+    needObservation: "Nhập ít nhất một chỉ số hợp lệ để chạy dự đoán.",
+    features: {
+      Glucose: { label: "Đường huyết sau 2 giờ", name: "Đường huyết" },
+      BloodPressure: { label: "Huyết áp tâm trương", name: "Huyết áp tâm trương", axis: "Huyết áp" },
+      BMI: { label: "Chỉ số BMI", name: "BMI" },
+      Age: { label: "Tuổi", name: "Tuổi", unit: "năm" },
+      Insulin: { label: "Insulin sau 2 giờ", name: "Insulin" },
+      SkinThickness: { label: "Nếp gấp da cơ tam đầu", name: "Nếp gấp da" },
+      Pregnancies: { label: "Số lần mang thai", name: "Số lần mang thai", axis: "Lần mang thai", unit: "lần" },
+      DiabetesPedigreeFunction: { label: "Điểm tiền sử gia đình", name: "Điểm tiền sử gia đình", axis: "Tiền sử GĐ" },
+    },
+  },
+  en: {
+    locale: "en-US",
+    title: "Diabetes risk screening | Pima",
+    skipLink: "Skip to the measurement form",
+    brandLabel: "Pima, home",
+    navLabel: "Navigation",
+    navInputs: "Inputs",
+    navResult: "Result",
+    languageLabel: "Language",
+    eyebrow: "Pima Indians Diabetes model",
+    pageTitle: "Diabetes risk screening",
+    intro: "Enter the measurements to see the model's score and compare them with the training data distribution.",
+    inputHeading: "Measurements",
+    loadSample: "Fill sample",
+    modelLabel: "Prediction model",
+    loadingModels: "Loading models…",
+    modelsFailed: "Could not load models",
+    placeholder: "Not entered",
+    helpNote: "Use the 2-hour plasma glucose from an oral glucose tolerance test (OGTT).",
+    submit: "Run prediction",
+    submitBusy: "Predicting…",
+    reset: "Clear",
+    resultHeading: "Screening result",
+    resultHint: "Score and decision threshold from the checkpoint.",
+    print: "Print / save PDF",
+    emptyTitle: "No prediction yet",
+    emptyText: "Enter measurements and run the model to see the result.",
+    scoreLabel: "Model probability score",
+    badgeHigh: "At or above model threshold",
+    badgeLow: "Below model threshold",
+    scaleLabel: "Score {score}, threshold {threshold}",
+    thresholdLabel: "Threshold {threshold}",
+    imputed: "Filled {count} missing measurement(s) ({fields}) with KNNImputer (k=5), using the nearest samples in the training set.",
+    complete: "All 8 measurements have input values.",
+    referenceHeading: "Comparison with the training set",
+    referenceSubtitle: "The radar shows the percentile of each entered measurement",
+    referenceEmpty: "The chart appears after you run a prediction.",
+    radarLabel: "Percentile radar chart; detailed values are in the table below",
+    radarFallback: "The percentile of each measurement is listed in the table below.",
+    legendLabel: "Legend",
+    legendWithin: "Within P5–P95",
+    legendOutside: "Outside P5–P95",
+    tableLabel: "Percentile comparison table",
+    columnFeature: "Measurement",
+    columnValue: "Value",
+    columnPercentile: "Percentile",
+    below: "Below",
+    above: "Above",
+    referenceNote: "P5–P95 is the percentile range of the training data. The radar leaves measurements you did not enter blank.",
+    running: "Running prediction.",
+    announced: "Result ready. Model score {score}. {badge}.",
+    apiFailed: "Could not connect to the API. Check the backend and reload the page.",
+    serverFailed: "The server could not process the request. Please try again.",
+    needObservation: "Enter at least one valid measurement to run a prediction.",
+    features: {
+      Glucose: { label: "2-hour plasma glucose", name: "Glucose" },
+      BloodPressure: { label: "Diastolic blood pressure", name: "Diastolic blood pressure", axis: "Blood pressure" },
+      BMI: { label: "Body mass index (BMI)", name: "BMI" },
+      Age: { label: "Age", name: "Age", unit: "years" },
+      Insulin: { label: "2-hour serum insulin", name: "Insulin" },
+      SkinThickness: { label: "Triceps skinfold thickness", name: "Skinfold" },
+      Pregnancies: { label: "Number of pregnancies", name: "Pregnancies", unit: "times" },
+      DiabetesPedigreeFunction: { label: "Diabetes pedigree function", name: "Pedigree function", axis: "Pedigree" },
+    },
+  },
+};
+const LANGUAGE_KEY = "pima-language";
+
+let language = "vi";
+let text = strings.vi;
+let percent;
+let number;
+let rank;
 let modelsReady = false;
 let activeRequest = null;
-let shownReference = [];
+let shownResult = null;
+let shownError = null;
+
+function t(key, values = {}) {
+  return text[key].replace(/\{(\w+)\}/g, (_match, name) => values[name]);
+}
+
+function featureText(key) {
+  return text.features[key];
+}
+
+function unitOf({ key, unit }) {
+  return featureText(key).unit ?? unit;
+}
+
+function savedLanguage() {
+  try {
+    const saved = localStorage.getItem(LANGUAGE_KEY);
+    return saved in strings ? saved : "vi";
+  } catch {
+    return "vi";
+  }
+}
+
+function setLanguage(next) {
+  language = next;
+  text = strings[next];
+  try {
+    localStorage.setItem(LANGUAGE_KEY, next);
+  } catch {
+    // Without storage the page keeps working; the choice just is not remembered.
+  }
+
+  document.documentElement.lang = next;
+  for (const element of document.querySelectorAll("[data-i18n]")) {
+    element.textContent = text[element.dataset.i18n];
+  }
+  for (const element of document.querySelectorAll("[data-i18n-label]")) {
+    element.setAttribute("aria-label", text[element.dataset.i18nLabel]);
+  }
+  for (const feature of features) {
+    document.querySelector(`label[for="${feature.key}"]`).textContent = featureText(feature.key).label;
+    document.getElementById(feature.key).placeholder = text.placeholder;
+    const unit = document.getElementById(feature.key + "-unit");
+    if (unit) unit.textContent = unitOf(feature);
+  }
+  for (const button of languageButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.language === next));
+  }
+
+  percent = new Intl.NumberFormat(text.locale, { style: "percent", maximumFractionDigits: 1 });
+  number = new Intl.NumberFormat(text.locale, { maximumFractionDigits: 3 });
+  rank = new Intl.NumberFormat(text.locale, { maximumFractionDigits: 1 });
+
+  setBusy(activeRequest !== null);
+  showError(shownError);
+  announcements.textContent = "";
+  if (shownResult) {
+    renderResult(shownResult);
+  } else {
+    document.querySelector("#result-model-label").textContent = text.resultHint;
+  }
+}
 
 function setBusy(busy) {
   submit.disabled = busy || !modelsReady;
-  submitLabel.textContent = busy ? "Đang dự đoán…" : "Chạy dự đoán";
+  submitLabel.textContent = busy ? text.submitBusy : text.submit;
   form.setAttribute("aria-busy", String(busy));
 }
 
-function showError(message = "") {
-  formError.textContent = message;
-  formError.hidden = !message;
+// error is a key of strings, a { message } object from the server, or null to clear.
+// Server messages arrive in the language that was active when the request was sent.
+function showError(error = null) {
+  shownError = error;
+  formError.textContent = error === null ? "" : typeof error === "string" ? text[error] : error.message;
+  formError.hidden = error === null;
 }
 
-async function api(url, options) {
-  const response = await fetch(url, options);
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, "Accept-Language": language },
+  });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
-    throw new Error(payload?.error || "Máy chủ chưa xử lý được yêu cầu. Hãy thử lại.");
+    throw Object.assign(new Error("API request failed"), { serverMessage: payload?.error });
   }
   return payload;
 }
@@ -67,8 +273,10 @@ async function loadModels() {
     modelsReady = true;
     setBusy(false);
   } catch {
-    modelSelect.replaceChildren(new Option("Không tải được mô hình"));
-    showError("Không kết nối được với API. Kiểm tra backend và tải lại trang.");
+    const failed = new Option(text.modelsFailed);
+    failed.dataset.i18n = "modelsFailed";
+    modelSelect.replaceChildren(failed);
+    showError("apiFailed");
   }
 }
 
@@ -87,38 +295,43 @@ function clearReport() {
   }
   setBusy(false);
   if (modelsReady) showError();
-  shownReference = [];
+  shownResult = null;
   showReport(false);
-  document.querySelector("#result-model-label").textContent = "Điểm và ngưỡng quyết định từ checkpoint.";
+  document.querySelector("#result-model-label").textContent = text.resultHint;
   announcements.textContent = "";
 }
 
-function showResult(result) {
+function renderResult(result) {
   const scoreText = percent.format(result.probability);
   const thresholdText = percent.format(result.threshold);
   document.querySelector("#result-model-label").textContent = result.display_name;
   document.querySelector("#score").textContent = scoreText;
 
   const badge = document.querySelector("#risk-badge");
-  badge.textContent = result.high_risk ? "Đạt ngưỡng mô hình" : "Dưới ngưỡng mô hình";
+  badge.textContent = result.high_risk ? text.badgeHigh : text.badgeLow;
   badge.classList.toggle("is-high", result.high_risk);
 
   const scale = document.querySelector("#risk-scale");
   scale.style.setProperty("--score-position", String(result.probability * 100) + "%");
   scale.style.setProperty("--threshold-position", String(result.threshold * 100) + "%");
-  scale.setAttribute("aria-label", "Điểm " + scoreText + ", ngưỡng " + thresholdText);
-  document.querySelector("#threshold-label").textContent = "Ngưỡng " + thresholdText;
+  scale.setAttribute("aria-label", t("scaleLabel", { score: scoreText, threshold: thresholdText }));
+  document.querySelector("#threshold-label").textContent = t("thresholdLabel", { threshold: thresholdText });
 
-  const missing = result.imputed_fields.map((key) => byKey.get(key)?.name ?? key);
+  const missing = result.imputed_fields.map((key) => text.features[key]?.name ?? key);
   document.querySelector("#missing-summary").textContent = missing.length
-    ? "Đã điền " + missing.length + " chỉ số thiếu (" + missing.join(", ") + ") bằng KNNImputer (k=5), dựa trên các mẫu gần nhất trong tập huấn luyện."
-    : "Cả 8 chỉ số đều có số liệu đầu vào.";
+    ? t("imputed", { count: missing.length, fields: missing.join(", ") })
+    : text.complete;
 
-  shownReference = result.reference;
-  renderTable(shownReference);
+  renderTable(result.reference);
   showReport(true);
   drawRadar();
-  announcements.textContent = "Đã có kết quả. Điểm mô hình " + scoreText + ". " + badge.textContent + ".";
+  return { scoreText, badgeText: badge.textContent };
+}
+
+function showResult(result) {
+  shownResult = result;
+  const { scoreText, badgeText } = renderResult(result);
+  announcements.textContent = t("announced", { score: scoreText, badge: badgeText });
   if (window.matchMedia("(max-width: 920px)").matches) {
     document.querySelector("#result-heading").focus();
   }
@@ -126,12 +339,13 @@ function showResult(result) {
 
 function renderTable(reference) {
   const entries = new Map(reference.map((entry) => [entry.feature, entry]));
-  const rows = features.filter(({ key }) => entries.has(key)).map(({ key, name, unit }) => {
-    const entry = entries.get(key);
+  const rows = features.filter(({ key }) => entries.has(key)).map((feature) => {
+    const entry = entries.get(feature.key);
+    const unit = unitOf(feature);
     const row = document.createElement("tr");
     const label = document.createElement("th");
     label.scope = "row";
-    label.textContent = name;
+    label.textContent = featureText(feature.key).name;
 
     const value = document.createElement("td");
     value.textContent = number.format(entry.value) + (unit ? " " + unit : "");
@@ -141,7 +355,7 @@ function renderTable(reference) {
     range.textContent = number.format(entry.lower) + "–" + number.format(entry.upper);
     if (entry.status !== "within") {
       percentile.classList.add("percentile-outside");
-      range.textContent += entry.status === "below" ? " · Dưới" : " · Trên";
+      range.textContent += " · " + (entry.status === "below" ? text.below : text.above);
     }
     row.append(label, value, percentile, range);
     return row;
@@ -150,7 +364,7 @@ function renderTable(reference) {
 }
 
 function drawRadar() {
-  if (!shownReference.length) return;
+  if (!shownResult) return;
 
   const width = radar.clientWidth;
   const height = radar.clientHeight;
@@ -162,13 +376,21 @@ function drawRadar() {
   const context = radar.getContext("2d");
   if (!context) return;
   context.scale(pixelRatio, pixelRatio);
+  context.font = "600 11px Segoe UI, system-ui, sans-serif";
 
-  const radius = Math.min(width / 2 - 72, height / 2 - 30);
+  const angleOf = (index) => index * 2 * Math.PI / features.length - Math.PI / 2;
+  const labels = features.map(({ key }) => featureText(key).axis ?? featureText(key).name);
+  // Largest radius that keeps every axis label inside the canvas; label lengths differ by language.
+  const labelFits = labels.map((label, index) => {
+    const reach = Math.abs(Math.cos(angleOf(index)));
+    return reach < 0.01 ? Infinity : (width / 2 - context.measureText(label).width - 4) / reach - 9;
+  });
+  const radius = Math.max(20, Math.min(height / 2 - 30, ...labelFits));
   const center = { x: width / 2, y: height / 2 };
-  const values = new Map(shownReference.map((entry) => [entry.feature, entry]));
+  const values = new Map(shownResult.reference.map((entry) => [entry.feature, entry]));
 
   function point(index, percentOfRadius) {
-    const angle = index * 2 * Math.PI / features.length - Math.PI / 2;
+    const angle = angleOf(index);
     return {
       x: center.x + Math.cos(angle) * radius * percentOfRadius,
       y: center.y + Math.sin(angle) * radius * percentOfRadius,
@@ -193,16 +415,15 @@ function drawRadar() {
     context.stroke();
   }
 
-  context.font = "600 11px Segoe UI, system-ui, sans-serif";
   context.fillStyle = "#35545b";
   context.textBaseline = "middle";
 
-  for (const [index, feature] of features.entries()) {
+  for (const [index, label] of labels.entries()) {
     const endpoint = point(index, 1 + 9 / radius);
     const dx = endpoint.x - center.x;
     context.textAlign = Math.abs(dx) < 3 ? "center" : dx < 0 ? "right" : "left";
     const y = endpoint.y + (index === 0 ? -3 : index === 4 ? 3 : 0);
-    context.fillText(feature.axis ?? feature.name, endpoint.x, y);
+    context.fillText(label, endpoint.x, y);
   }
 
   const points = features.map(({ key }, index) => {
@@ -246,6 +467,11 @@ document.querySelector("#load-sample").addEventListener("click", () => {
   for (const { key } of features) document.getElementById(key).value = sample[key] ?? "";
 });
 reportButton.addEventListener("click", () => window.print());
+for (const button of languageButtons) {
+  button.addEventListener("click", () => {
+    if (button.dataset.language !== language) setLanguage(button.dataset.language);
+  });
+}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -261,14 +487,14 @@ form.addEventListener("submit", async (event) => {
     key in measurements && (!zeroMissing || measurements[key] !== 0),
   );
   if (!hasObservation) {
-    showError("Nhập ít nhất một chỉ số hợp lệ để chạy dự đoán.");
+    showError("needObservation");
     return;
   }
 
   const request = new AbortController();
   activeRequest = request;
   setBusy(true);
-  announcements.textContent = "Đang chạy dự đoán.";
+  announcements.textContent = text.running;
 
   try {
     const result = await api("/api/predict", {
@@ -281,7 +507,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     if (activeRequest === request) {
       announcements.textContent = "";
-      showError(error.message);
+      showError(error.serverMessage ? { message: error.serverMessage } : "serverFailed");
     }
   } finally {
     if (activeRequest === request) {
@@ -291,6 +517,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+setLanguage(savedLanguage());
 new ResizeObserver(drawRadar).observe(radar);
 window.addEventListener("beforeprint", drawRadar);
 loadModels();

@@ -95,6 +95,57 @@ def missingness_overview(raw: pd.DataFrame, eda: pd.DataFrame) -> pd.DataFrame:
     }).rename_axis("Predictor")
 
 
+def plot_missingness_patterns(features: pd.DataFrame) -> None:
+    """Show joint missingness and observed predictors grouped by missingness."""
+    statuses = [False, True]
+    labels = ["Observed", "Missing"]
+    missing = features[["Insulin", "SkinThickness"]].isna()
+    counts = pd.crosstab(missing["Insulin"], missing["SkinThickness"]).reindex(
+        index=statuses, columns=statuses, fill_value=0,
+    ).to_numpy()
+
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.1), layout="constrained")
+    fig.suptitle(f"Missingness patterns in the training set (N = {len(features):,})", fontsize=16)
+    heatmap = axes[0]
+    maximum = max(1, counts.max())
+    heatmap.imshow(counts, cmap="Blues", vmin=0, vmax=maximum)
+    for (row, column), count in np.ndenumerate(counts):
+        heatmap.text(
+            column, row, f"{count:,}", ha="center", va="center",
+            fontsize=17, fontweight="bold", color="white" if count > 0.6 * maximum else "#222222",
+        )
+    heatmap.set(
+        xlabel="Skin thickness status", ylabel="Insulin status",
+        xticks=range(2), xticklabels=labels, yticks=range(2), yticklabels=labels,
+    )
+    heatmap.set_title("(a) Joint missingness", fontsize=13)
+    heatmap.grid(False)
+    heatmap.tick_params(length=0, labelsize=11)
+    for spine in heatmap.spines.values():
+        spine.set_visible(False)
+
+    comparisons = [
+        ("Glucose", "Insulin", "(b) Glucose by insulin status", "Insulin status"),
+        ("BMI", "SkinThickness", "(c) BMI by skin thickness status", "Skin thickness status"),
+    ]
+    for ax, (feature, group_by, title, xlabel) in zip(axes[1:], comparisons, strict=True):
+        groups = [features.loc[missing[group_by].eq(status), feature].dropna() for status in statuses]
+        boxes = ax.boxplot(
+            groups, whis=IQR_MULTIPLIER, widths=0.52, patch_artist=True,
+            tick_labels=[f"{label}\n(n = {len(group):,})" for label, group in zip(labels, groups, strict=True)],
+            medianprops={"color": "#222222"}, flierprops={"markersize": 3},
+        )
+        for patch, color in zip(boxes["boxes"], CLASS_COLORS.values(), strict=True):
+            patch.set_facecolor(color)
+            patch.set_alpha(0.6)
+        ax.set(xlabel=xlabel, ylabel=PLOT_UNITS[feature])
+        ax.set_title(title, fontsize=13)
+        ax.tick_params(labelsize=11)
+        ax.grid(axis="x", visible=False)
+
+    save_figure(fig, "missingness_analysis.png")
+
+
 def distribution_summary(features: pd.DataFrame) -> pd.DataFrame:
     """Describe each predictor and count values outside the boxplot fences."""
     columns = {"count": "Observed", "mean": "Mean", "50%": "Median", "std": "SD", "25%": "Q1", "75%": "Q3"}
@@ -295,10 +346,13 @@ def main() -> None:
     print(f"Rows missing both Insulin and SkinThickness: {both_missing:,}")
     save_table(missingness, "missingness_overview.csv")
 
-    # 2.2 Outliers, on the stratified training split (created once, then reused).
+    # Reuse the stratified training split for the remaining analyses.
     if not (RAW_DIR / "train_raw.csv").exists():
         export_splits()
     train = load_pima_csv(RAW_DIR / "train_raw.csv")
+    plot_missingness_patterns(train[FEATURE_COLUMNS])
+
+    # 2.2 Outliers on the training split.
     print(f"\n[2.2] Training split: {len(train):,} rows")
     summary = distribution_summary(train[FEATURE_COLUMNS])
     print(summary.to_string())
